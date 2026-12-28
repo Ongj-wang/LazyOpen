@@ -6,6 +6,16 @@ _lazyopen_complete() {
   local list_file="${LAZYOPEN_LIST_FILE:-$(cd -- "$script_dir/.." && pwd)/lazylist.txt}"
 
   if [[ "$words[CURRENT-1]" == "-open" || "$words[CURRENT-1]" == "-o" || "$words[CURRENT-1]" == "-folder" || "$words[CURRENT-1]" == "-f" || "$words[CURRENT-1]" == "-del" || "$words[CURRENT-1]" == "-terminal" || "$words[CURRENT-1]" == "-teminal" || "$words[CURRENT-1]" == "-t" ]]; then
+    if [[ "$PREFIX" == *.* ]]; then
+      local project_root="${list_file:h}"
+      local -a subdir_names
+      local line
+      for line in "${(@f)$("${PYTHON_BIN:-python3}" "$project_root/main.py" -complete "$PREFIX" 2>/dev/null)}"; do
+        [[ -n "$line" ]] && subdir_names+=("$line")
+      done
+      compadd -a subdir_names
+      return
+    fi
     if [[ -f "$list_file" ]]; then
       while IFS='|' read -r name _; do
         if [[ -n "$name" ]]; then

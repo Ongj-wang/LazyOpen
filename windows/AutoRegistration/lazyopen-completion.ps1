@@ -9,6 +9,20 @@ $completionScript = {
     }
 
     $listFile = Join-Path $projectRoot "lazylist.txt"
+
+    if ($wordToComplete.Contains(".")) {
+        $mainScript = Join-Path $projectRoot "main.py"
+        $candidates = & python $mainScript -complete $wordToComplete 2>$null
+        foreach ($candidate in @($candidates)) {
+            if ($candidate) {
+                [System.Management.Automation.CompletionResult]::new(
+                    $candidate, $candidate, "ParameterValue", $candidate
+                )
+            }
+        }
+        return
+    }
+
     if (Test-Path $listFile) {
         $matchingNames = @()
         $exactMatches = @()

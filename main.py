@@ -179,7 +179,8 @@ def load_projects():
                 continue
             parts = line.split("|")
             if len(parts) == 3:
-                projects.append({"name": parts[0], "dir": parts[1], "method": parts[2]})
+                projects.append(
+                    {"name": parts[0], "dir": parts[1], "method": parts[2]})
     return projects
 
 
@@ -220,31 +221,99 @@ def add_project(name, proj_dir, method):
     print(f"   打开方式: {method}")
 
 
-def open_project(name, open_method=None):
-    """打开项目"""
+def split_project_spec(name):
+    """将 `项目名.子目录` 拆分为 (项目名, 子目录)；不含点号时返回 (项目名, None)。"""
+    if not name or "." not in name:
+        return name, None
+
+    known_names = {p["name"].lower() for p in load_projects()}
+    # 完整名称本身就是一个项目时，优先按项目名处理（兼容项目名包含点号）
+    if name.lower() in known_names:
+        return name, None
+
+    index = 0
+    matched = None
+    while True:
+        index = name.find(".", index)
+        if index == -1:
+            break
+        candidate = name[:index]
+        # 项目名本身可包含点号，取最长的匹配项目名
+        if candidate.lower() in known_names:
+            matched = (candidate, name[index + 1:])
+        index += 1
+
+    if matched:
+        return matched
+
+    index = name.find(".")
+    return name[:index], name[index + 1:]
+
+
+def find_project(name):
+    """按项目名（不区分大小写）查找项目，找不到返回 None。"""
+    return next(
+        (
+            project
+            for project in load_projects()
+            if project["name"].lower() == name.lower()
+        ),
+        None,
+    )
+
+
+def resolve_project_target(name):
+    """解析项目名（支持 `项目名.子目录`），返回 (项目信息, 目标目录)。
+    项目不存在时返回 (None, None)，子目录解析失败时返回 (项目信息, None)。"""
     if not name:
         print("❌ 错误: 请指定项目名称")
-        return
+        return None, None
 
-    projects = load_projects()
-    target = None
-    for p in projects:
-        if p["name"].lower() == name.lower():
-            target = p
-            break
-
+    project_name, subdir = split_project_spec(name)
+    target = find_project(project_name)
     if not target:
-        print(f"❌ 错误: 未找到项目 '{name}'")
-        list_projects()
+        print(f"❌ 错误: 未找到项目 '{project_name}'")
+        return None, None
+
+    base_dir = Path(target["dir"]).expanduser()
+    if not base_dir.is_dir():
+        print(f"❌ 错误: 项目目录不存在: {target['dir']}")
+        return None, None
+
+    if subdir is None:
+        return target, base_dir
+
+    if not subdir.strip():
+        print(f"❌ 错误: 请指定子目录名称: '{name}'")
+        return target, None
+
+    target_dir = (base_dir / subdir.replace("\\", "/")).resolve()
+    try:
+        target_dir.relative_to(base_dir.resolve())
+    except ValueError:
+        print(f"❌ 错误: 子目录不能超出项目目录: '{subdir}'")
+        return target, None
+
+    if not target_dir.is_dir():
+        print(f"❌ 错误: 子目录不存在: {target_dir}")
+        return target, None
+
+    return target, target_dir
+
+
+def open_project(name, open_method=None):
+    """打开项目（支持 `项目名.子目录` 打开项目内指定子目录）"""
+    target, target_dir = resolve_project_target(name)
+    if not target:
+        if name:
+            list_projects()
+        return
+    if not target_dir:
         return
 
-    target_dir = Path(target["dir"]).expanduser()
-    if not target_dir.is_dir():
-        print(f"❌ 错误: 项目目录不存在: {target['dir']}")
-        return
     if open_method:
         target["method"] = open_method
-    print(f"🚀 正在用 {target['method']} 打开项目 '{target['name']}'...")
+    print(f"🚀 正在用 {target['method']} 打开 '{name}'...")
     command = build_open_command(target["method"], str(target_dir))
     if not command:
         print(
@@ -268,30 +337,16 @@ def open_project(name, open_method=None):
 
 
 def open_terminal(name):
-    """通过项目名在项目目录中启动新终端。"""
-    if not name:
-        print("❌ 错误: 请指定项目名称")
-        return
-
-    target = next(
-        (
-            project
-            for project in load_projects()
-            if project["name"].lower() == name.lower()
-        ),
-        None,
-    )
+    """通过项目名在项目目录（或 `项目名.子目录`）中启动新终端。"""
+    target, target_dir = resolve_project_target(name)
     if not target:
-        print(f"❌ 错误: 未找到项目 '{name}'")
-        list_projects()
+        if name:
+            list_projects()
+        return
+    if not target_dir:
         return
 
-    project_dir = Path(target["dir"]).expanduser()
-    if not project_dir.is_dir():
-        print(f"❌ 错误: 项目目录不存在: {target['dir']}")
-        return
-
-    command = build_terminal_command(str(project_dir))
+    command = build_terminal_command(str(target_dir))
     if not command:
         if sys.platform.startswith("linux"):
             print(
@@ -305,10 +360,11 @@ def open_terminal(name):
 
     try:
         if sys.platform == "win32":
-            subprocess.Popen(command, creationflags=subprocess.CREATE_NEW_CONSOLE)
+            subprocess.Popen(
+                command, creationflags=subprocess.CREATE_NEW_CONSOLE)
         else:
             subprocess.Popen(command)
-        print(f"✅ 已在终端中打开项目: {target['name']}")
+        print(f"✅ 已在终端中打开: {name}")
     except OSError as exc:
         print(f"❌ 错误: 启动终端失败: {exc}")
 
@@ -406,27 +462,80 @@ def complete_projects(prefix):
         print(project_name)
 
 
+def complete_subdirs(project, spec, subdir):
+    """列出项目内与子目录前缀匹配的子目录，候选保留 `项目名.` 前缀。"""
+    base_dir = Path(project["dir"]).expanduser()
+    if not base_dir.is_dir():
+        return []
+
+    sep_index = max(subdir.rfind("/"), subdir.rfind("\\"))
+    parent_part = subdir[: sep_index + 1] if sep_index >= 0 else ""
+    name_prefix = subdir[sep_index + 1:]
+
+    search_dir = base_dir / \
+        parent_part.replace("\\", "/") if parent_part else base_dir
+    if not search_dir.is_dir():
+        return []
+    try:
+        search_dir.resolve().relative_to(base_dir.resolve())
+    except ValueError:
+        return []
+
+    spec_prefix = spec[: len(spec) - len(subdir)]
+    prefix_lower = name_prefix.lower()
+    matching = []
+    exact = []
+    for entry in sorted(search_dir.iterdir(), key=lambda path: path.name.lower()):
+        if not entry.is_dir():
+            continue
+        name_lower = entry.name.lower()
+        # 仅在用户主动输入点号时列出隐藏目录
+        if name_lower.startswith(".") and not prefix_lower.startswith("."):
+            continue
+        if not name_lower.startswith(prefix_lower):
+            continue
+        candidate = spec_prefix + parent_part + entry.name
+        if name_lower == prefix_lower:
+            exact.append(candidate)
+        else:
+            matching.append(candidate)
+    return matching + exact
+
+
+def complete(spec):
+    """输出补全候选：`项目名.子目录` 输入补全项目内子目录，其余输入补全项目名。"""
+    if spec and "." in spec:
+        project_name, subdir = split_project_spec(spec)
+        project = find_project(project_name)
+        if project and subdir is not None:
+            for candidate in complete_subdirs(project, spec, subdir):
+                print(candidate)
+            return
+    complete_projects(spec)
+
+
 def print_help():
     """打印帮助信息"""
     print("\n" + "=" * 50)
     print(" LazyOpen - 快速打开项目工具 (Python版)")
     print("=" * 50)
     print("\n用法:")
-    print("  python lazyopen.py -open|-o <项目名>")
-    print("  python lazyopen.py -terminal|-teminal|-t <项目名>")
+    print("  python lazyopen.py -open|-o <项目名>[.<子目录>]")
+    print("  python lazyopen.py -terminal|-teminal|-t <项目名>[.<子目录>]")
     print(
         "  python lazyopen.py -add --name <名> --dir <路径> [--open_method vscode|qoder]"
     )
     print("  python lazyopen.py -del <项目名>")
     print("  python lazyopen.py -list")
     print(
-        "  python lazyopen.py -folder|-f <项目名>  # 在文件资源管理器中打开（默认），或指定 vscode|qoder 在编辑器中打开"
+        "  python lazyopen.py -folder|-f <项目名>[.<子目录>]  # 在文件资源管理器中打开（默认），或指定 vscode|qoder 在编辑器中打开"
     )
     print("\n示例:")
     print(
         '  python lazyopen.py -add --name welding2 --dir "E:\\addon_dev\\jaka_welding_kit2" --open_method qoder'
     )
     print("  python lazyopen.py -open welding2")
+    print("  python lazyopen.py -open welding2.src")
     print("=" * 50)
 
 
@@ -437,7 +546,7 @@ if __name__ == "__main__":
     action = ACTION_ALIASES.get(sys.argv[1].lower(), sys.argv[1].lower())
 
     if action == "-complete":
-        complete_projects(sys.argv[2] if len(sys.argv) > 2 else "")
+        complete(sys.argv[2] if len(sys.argv) > 2 else "")
 
     elif action == "-add":
         # 解析参数
@@ -470,31 +579,21 @@ if __name__ == "__main__":
         open_terminal(name)
 
     elif action == "-folder":
-        # 第二个参数为项目名，类似 -open 行为；可选第三个参数覆盖打开方式（vscode|qoder）
+        # 第二个参数为项目名（支持 `项目名.子目录`），类似 -open 行为；可选第三个参数覆盖打开方式（vscode|qoder）
         name = sys.argv[2] if len(sys.argv) > 2 else None
         open_method = sys.argv[3] if len(sys.argv) > 3 else None
         if not name:
             print("❌ 错误: 请指定项目名称")
             sys.exit(1)
 
-        projects = load_projects()
-        target = None
-        for p in projects:
-            if p["name"].lower() == name.lower():
-                target = p
-                break
-
+        target, target_dir = resolve_project_target(name)
         if not target:
-            print(f"❌ 错误: 未找到项目 '{name}'")
             list_projects()
             sys.exit(1)
-
-        proj_dir = Path(target["dir"]).expanduser()
-        if not proj_dir.is_dir():
-            print(f"❌ 错误: 项目目录不存在: {target['dir']}")
+        if not target_dir:
             sys.exit(1)
 
-        open_folder(str(proj_dir), open_method)
+        open_folder(str(target_dir), open_method)
 
     elif action == "-del":
         name = sys.argv[2] if len(sys.argv) > 2 else None

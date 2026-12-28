@@ -7,7 +7,13 @@ _lazyopen_complete() {
 
   case "$prev" in
     -open|-o|-folder|-f|-del|-terminal|-teminal|-t)
+      local script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
       local list_file="${LAZYOPEN_LIST_FILE:-$(cd -- "$script_dir/.." && pwd)/lazylist.txt}"
+      if [[ "$cur" == *.* ]]; then
+        local project_root="${list_file%/*}"
+        mapfile -t COMPREPLY < <("${PYTHON_BIN:-python3}" "$project_root/main.py" -complete "$cur" 2>/dev/null)
+        return
+      fi
       if [[ -f "$list_file" ]]; then
         local names=()
         local exact_names=()

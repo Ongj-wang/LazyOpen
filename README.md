@@ -69,7 +69,17 @@ python main.py -add --name welding2 --dir "E:\addon_dev\jaka_welding_kit2" --ope
 python main.py -open welding2
 ```
 
-在 Windows PowerShell 中，可以让 `-open`、`-folder`、`-del` 和 `-terminal`（也支持 `-teminal`、`-t`）后的项目名使用 Tab 自动补全，并用 Tab 在匹配项间切换。若输入内容本身已是项目名、同时还有以它开头的其他项目，会优先切换到后续匹配项。执行 `deploy.bat` 时会自动把补全脚本加入 PowerShell 的 `$PROFILE`，以后打开新 PowerShell 窗口即可使用。
+`-open`、`-folder`、`-terminal`（`-teminal`、`-t`）支持在项目名后紧跟 `.<子目录>`，把打开目标从项目根目录改为项目内的某个子目录：
+
+```bash
+python main.py -open welding2.src          # 在编辑器中打开项目的 src 子目录
+python main.py -folder welding2.src        # 在文件资源管理器中打开项目的 src 子目录
+python main.py -t welding2.src/utils       # 在 src/utils 子目录中启动终端
+```
+
+子目录支持多级相对路径（用 `/` 或 `\` 分隔），子目录必须位于项目目录内且真实存在。若完整名称本身就是一个已保存的项目名（项目名包含点号），则优先按项目名处理。
+
+在 Windows PowerShell 中，可以让 `-open`、`-folder`、`-del` 和 `-terminal`（也支持 `-teminal`、`-t`）后的项目名使用 Tab 自动补全，并用 Tab 在匹配项间切换。若输入内容本身已是项目名、同时还有以它开头的其他项目，会优先切换到后续匹配项。输入 `项目名.` 后继续按 Tab 还可以补全项目内的子目录（包括嵌套路径，如 `welding2.src/` 后继续补全）。执行 `deploy.bat` 时会自动把补全脚本加入 PowerShell 的 `$PROFILE`，以后打开新 PowerShell 窗口即可使用。
 
 如果没有执行部署脚本，也可以手动加载一次：
 
@@ -79,7 +89,7 @@ python main.py -open welding2
 
 之后输入 `lazyopen -open <Tab>`、`lazyopen -folder <Tab>`、`lazyopen -del <Tab>` 或 `lazyopen -t <Tab>` 即可补全 `lazylist.txt` 中的项目名。若希望每次打开 PowerShell 都生效，请将这行加入 `$PROFILE`。
 
-Linux / macOS 下可使用；Zsh 会在匹配项间循环切换，Bash 按当前 shell 的补全行为提供候选项：
+Linux / macOS 下可使用；Zsh 会在匹配项间循环切换，Bash 按当前 shell 的补全行为提供候选项；两者同样支持在 `项目名.` 后补全子目录（可通过 `PYTHON_BIN` 指定 Python 解释器）：
 
 ```bash
 . ./linux/AutoRegistration/lazyopen-completion.bash
