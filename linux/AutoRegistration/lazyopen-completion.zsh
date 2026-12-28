@@ -1,7 +1,7 @@
 #compdef lazyopen lazyopen.exe
 
 _lazyopen_complete() {
-  local -a names
+  local -a names exact_names
   local script_dir="${${(%):-%N}:h}"
   local list_file="${LAZYOPEN_LIST_FILE:-$(cd -- "$script_dir/.." && pwd)/lazylist.txt}"
 
@@ -9,14 +9,20 @@ _lazyopen_complete() {
     if [[ -f "$list_file" ]]; then
       while IFS='|' read -r name _; do
         if [[ -n "$name" ]]; then
-          names+=("$name")
+          if [[ "$name" == "$PREFIX" && -z "$SUFFIX" ]]; then
+            exact_names+=("$name")
+          else
+            names+=("$name")
+          fi
         fi
       done < "$list_file"
     fi
+    names+=("${exact_names[@]}")
     compadd -a names
   else
     compadd -a - "-open" "-o" "-folder" "-f" "-del" "-terminal" "-teminal" "-t" "-list" "-add"
   fi
 }
 
+zstyle ':completion:*:complete:lazyopen:*' menu select
 compdef _lazyopen_complete lazyopen lazyopen.exe

@@ -10,16 +10,27 @@ $completionScript = {
 
     $listFile = Join-Path $projectRoot "lazylist.txt"
     if (Test-Path $listFile) {
+        $matchingNames = @()
+        $exactMatches = @()
         Get-Content $listFile -Encoding UTF8 -ErrorAction SilentlyContinue |
             ForEach-Object {
                 $projectName = ($_ -split "\|", 2)[0]
                 if ($projectName -and $projectName.StartsWith($wordToComplete, [System.StringComparison]::OrdinalIgnoreCase)) {
-                    [System.Management.Automation.CompletionResult]::new(
-                        $projectName, $projectName, "ParameterValue", $projectName
-                    )
+                    if ($projectName.Equals($wordToComplete, [System.StringComparison]::OrdinalIgnoreCase)) {
+                        $exactMatches += $projectName
+                    }
+                    else {
+                        $matchingNames += $projectName
+                    }
                 }
             }
+
+        foreach ($projectName in @($matchingNames) + @($exactMatches)) {
+            [System.Management.Automation.CompletionResult]::new(
+                $projectName, $projectName, "ParameterValue", $projectName
+            )
         }
+    }
 }.GetNewClosure()
 
 Register-ArgumentCompleter -Native -CommandName lazyopen -ScriptBlock $completionScript

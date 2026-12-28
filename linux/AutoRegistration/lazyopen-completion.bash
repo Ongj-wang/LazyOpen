@@ -10,11 +10,17 @@ _lazyopen_complete() {
       local list_file="${LAZYOPEN_LIST_FILE:-$(cd -- "$script_dir/.." && pwd)/lazylist.txt}"
       if [[ -f "$list_file" ]]; then
         local names=()
+        local exact_names=()
         while IFS='|' read -r name _; do
           if [[ -n "$name" ]]; then
-            names+=("$name")
+            if [[ "$name" == "$cur" ]]; then
+              exact_names+=("$name")
+            else
+              names+=("$name")
+            fi
           fi
         done < "$list_file"
+        names+=("${exact_names[@]}")
         COMPREPLY=( $(compgen -W "${names[*]}" -- "$cur") )
       fi
       ;;

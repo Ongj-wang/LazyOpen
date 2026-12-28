@@ -391,9 +391,19 @@ def list_projects():
 def complete_projects(prefix):
     """输出匹配的项目名，供终端补全器调用。"""
     prefix = (prefix or "").lower()
+    matching_names = []
+    exact_matches = []
     for project in load_projects():
-        if project["name"].lower().startswith(prefix):
-            print(project["name"])
+        project_name = project["name"]
+        normalized_name = project_name.lower()
+        if normalized_name.startswith(prefix):
+            if normalized_name == prefix:
+                exact_matches.append(project_name)
+            else:
+                matching_names.append(project_name)
+
+    for project_name in matching_names + exact_matches:
+        print(project_name)
 
 
 def print_help():

@@ -69,7 +69,7 @@ python main.py -add --name welding2 --dir "E:\addon_dev\jaka_welding_kit2" --ope
 python main.py -open welding2
 ```
 
-在 Windows PowerShell 中，可以让 `-open`、`-folder`、`-del` 和 `-terminal`（也支持 `-teminal`、`-t`）后的项目名使用 Tab 自动补全。执行 `deploy.bat` 时会自动把补全脚本加入 PowerShell 的 `$PROFILE`，以后打开新 PowerShell 窗口即可使用。
+在 Windows PowerShell 中，可以让 `-open`、`-folder`、`-del` 和 `-terminal`（也支持 `-teminal`、`-t`）后的项目名使用 Tab 自动补全，并用 Tab 在匹配项间切换。若输入内容本身已是项目名、同时还有以它开头的其他项目，会优先切换到后续匹配项。执行 `deploy.bat` 时会自动把补全脚本加入 PowerShell 的 `$PROFILE`，以后打开新 PowerShell 窗口即可使用。
 
 如果没有执行部署脚本，也可以手动加载一次：
 
@@ -79,7 +79,7 @@ python main.py -open welding2
 
 之后输入 `lazyopen -open <Tab>`、`lazyopen -folder <Tab>`、`lazyopen -del <Tab>` 或 `lazyopen -t <Tab>` 即可补全 `lazylist.txt` 中的项目名。若希望每次打开 PowerShell 都生效，请将这行加入 `$PROFILE`。
 
-Linux / macOS 下可使用：
+Linux / macOS 下可使用；Zsh 会在匹配项间循环切换，Bash 按当前 shell 的补全行为提供候选项：
 
 ```bash
 . ./linux/AutoRegistration/lazyopen-completion.bash
